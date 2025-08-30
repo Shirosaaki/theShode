@@ -40,7 +40,7 @@ set(RESOURCES
 )
 
 # Create executable
-add_executable(TheShode ${SOURCES} ${HEADERS} ${RESOURCES})
+add_executable(TheShode WIN32 ${SOURCES} ${HEADERS} ${RESOURCES})
 
 # Link Qt libraries
 target_link_libraries(TheShode Qt6::Core Qt6::Widgets Qt6::Gui)

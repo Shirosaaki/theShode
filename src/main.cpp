@@ -6,6 +6,28 @@
 #include "MainWindow.h"
 #include "ThemeManager.h"
 
+#ifdef Q_OS_UNIX
+#include <unistd.h>
+#include <sys/types.h>
+#include <sys/stat.h>
+#include <fcntl.h>
+#include <signal.h>
+#endif
+
+// Function to detach from terminal on Unix systems
+void detachFromTerminal()
+{
+#ifdef Q_OS_UNIX
+    // Simply ignore SIGHUP signal so closing terminal won't kill the app
+    signal(SIGHUP, SIG_IGN);
+    signal(SIGTERM, SIG_IGN);
+    signal(SIGINT, SIG_IGN);
+    
+    // Try to create new session if possible (but don't fail if it doesn't work)
+    setsid();
+#endif
+}
+
 int main(int argc, char *argv[])
 {
     QApplication app(argc, argv);
@@ -21,20 +43,29 @@ int main(int argc, char *argv[])
     // Enable dark window frame/border on supported platforms
     app.setAttribute(Qt::AA_UseStyleSheetPropagationInWidgetStyles);
     
-    // Apply dark theme
-    ThemeManager::applyDarkTheme();
-    
     // Setup command line parser
     QCommandLineParser parser;
     parser.setApplicationDescription("TheShode - Modern Code Editor");
     parser.addHelpOption();
     parser.addVersionOption();
     
+    // Add option to stay attached to terminal
+    QCommandLineOption attachOption("attach", "Keep attached to terminal (don't detach)");
+    parser.addOption(attachOption);
+    
     // Add positional argument for directory path
     parser.addPositionalArgument("path", "Directory path to open", "[path]");
     
     // Process command line arguments
     parser.process(app);
+    
+    // Apply dark theme
+    ThemeManager::applyDarkTheme();
+    
+    // Detach from terminal unless --attach is specified
+    if (!parser.isSet(attachOption)) {
+        detachFromTerminal();
+    }
     
     // Create and show main window
     MainWindow window;
