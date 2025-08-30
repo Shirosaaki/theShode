@@ -21,6 +21,7 @@ set(SOURCES
     src/Terminal.cpp
     src/ThemeManager.cpp
     src/SyntaxHighlighter.cpp
+    src/ThemeCustomizationDialog.cpp
 )
 
 set(HEADERS
@@ -30,6 +31,7 @@ set(HEADERS
     src/Terminal.h
     src/ThemeManager.h
     src/SyntaxHighlighter.h
+    src/ThemeCustomizationDialog.h
 )
 
 # Resource files

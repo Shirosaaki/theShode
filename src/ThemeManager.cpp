@@ -51,10 +51,18 @@ void ThemeManager::applyPurpleTheme()
     emit instance()->themeChanged(PurpleTheme);
 }
 
+void ThemeManager::applyCustomTheme(const CustomColors &colors)
+{
+    instance()->m_customColors = colors;
+    instance()->setCustomPalette(colors);
+    instance()->m_currentTheme = CustomTheme;
+    emit instance()->themeChanged(CustomTheme);
+}
+
 void ThemeManager::cycleTheme()
 {
     Theme current = instance()->m_currentTheme;
-    Theme next = static_cast<Theme>((current + 1) % 5);
+    Theme next = static_cast<Theme>((current + 1) % 5); // Skip CustomTheme in cycling
     applyTheme(next);
 }
 
@@ -75,6 +83,9 @@ void ThemeManager::applyTheme(Theme theme)
             break;
         case PurpleTheme:
             applyPurpleTheme();
+            break;
+        case CustomTheme:
+            applyCustomTheme(instance()->m_customColors);
             break;
     }
 }
@@ -355,4 +366,167 @@ void ThemeManager::setPurplePalette()
     )";
     
     qApp->setStyleSheet(purpleStyle);
+}
+
+void ThemeManager::setCustomPalette(const CustomColors &colors)
+{
+    QPalette customPalette;
+    
+    // Apply custom colors to palette
+    customPalette.setColor(QPalette::Window, colors.windowColor);
+    customPalette.setColor(QPalette::WindowText, colors.windowTextColor);
+    customPalette.setColor(QPalette::Base, colors.baseColor);
+    customPalette.setColor(QPalette::AlternateBase, colors.alternateBaseColor);
+    customPalette.setColor(QPalette::Text, colors.textColor);
+    customPalette.setColor(QPalette::BrightText, colors.brightTextColor);
+    customPalette.setColor(QPalette::Button, colors.buttonColor);
+    customPalette.setColor(QPalette::ButtonText, colors.buttonTextColor);
+    customPalette.setColor(QPalette::Highlight, colors.highlightColor);
+    customPalette.setColor(QPalette::HighlightedText, colors.highlightedTextColor);
+    customPalette.setColor(QPalette::Disabled, QPalette::Text, colors.disabledTextColor);
+    customPalette.setColor(QPalette::Disabled, QPalette::WindowText, colors.disabledTextColor);
+    customPalette.setColor(QPalette::Disabled, QPalette::ButtonText, colors.disabledTextColor);
+    
+    QApplication::setPalette(customPalette);
+    
+    // Create custom stylesheet using the selected colors
+    QString customStyle = QString(R"(
+        QMainWindow {
+            background-color: %1;
+            color: %2;
+        }
+        QMenuBar {
+            background-color: %1;
+            color: %2;
+            border-bottom: 1px solid %3;
+        }
+        QMenuBar::item {
+            background-color: transparent;
+            padding: 5px 10px;
+        }
+        QMenuBar::item:selected {
+            background-color: %3;
+        }
+        QMenu {
+            background-color: %1;
+            color: %2;
+            border: 1px solid %3;
+        }
+        QMenu::item {
+            padding: 5px 20px;
+        }
+        QMenu::item:selected {
+            background-color: %4;
+        }
+        QToolBar {
+            background-color: %1;
+            border: none;
+            spacing: 3px;
+        }
+        QToolBar::handle {
+            background-color: %3;
+        }
+        QStatusBar {
+            background-color: %4;
+            color: %5;
+        }
+        QTabWidget::pane {
+            border: 1px solid %3;
+            background-color: %6;
+        }
+        QTabWidget::tab-bar {
+            alignment: left;
+        }
+        QTabBar::tab {
+            background-color: %1;
+            color: %2;
+            padding: 8px 12px;
+            margin-right: 2px;
+            border-top-left-radius: 4px;
+            border-top-right-radius: 4px;
+        }
+        QTabBar::tab:selected {
+            background-color: %6;
+            border-bottom: 2px solid %4;
+        }
+        QTabBar::tab:hover {
+            background-color: %3;
+        }
+        QSplitter::handle {
+            background-color: %3;
+        }
+        QSplitter::handle:horizontal {
+            width: 3px;
+        }
+        QSplitter::handle:vertical {
+            height: 3px;
+        }
+        QScrollBar:vertical {
+            background-color: %1;
+            width: 12px;
+            border: none;
+        }
+        QScrollBar::handle:vertical {
+            background-color: %7;
+            border-radius: 6px;
+            min-height: 20px;
+        }
+        QScrollBar::handle:vertical:hover {
+            background-color: %3;
+        }
+        QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical {
+            border: none;
+            background: none;
+        }
+        QScrollBar:horizontal {
+            background-color: %1;
+            height: 12px;
+            border: none;
+        }
+        QScrollBar::handle:horizontal {
+            background-color: %7;
+            border-radius: 6px;
+            min-width: 20px;
+        }
+        QScrollBar::handle:horizontal:hover {
+            background-color: %3;
+        }
+        QScrollBar::add-line:horizontal, QScrollBar::sub-line:horizontal {
+            border: none;
+            background: none;
+        }
+        QPushButton {
+            background-color: %7;
+            color: %8;
+            border: 1px solid %3;
+            padding: 5px 10px;
+            border-radius: 3px;
+        }
+        QPushButton:hover {
+            background-color: %3;
+        }
+        QPushButton:pressed {
+            background-color: %4;
+        }
+        QLineEdit, QTextEdit, QPlainTextEdit {
+            background-color: %6;
+            color: %2;
+            border: 1px solid %3;
+            padding: 2px;
+            border-radius: 3px;
+        }
+        QLineEdit:focus, QTextEdit:focus, QPlainTextEdit:focus {
+            border: 2px solid %4;
+        }
+    )")
+    .arg(colors.windowColor.name())           // %1 - window background
+    .arg(colors.windowTextColor.name())       // %2 - window text
+    .arg(colors.alternateBaseColor.name())    // %3 - borders and hover
+    .arg(colors.highlightColor.name())        // %4 - selection/accent
+    .arg(colors.highlightedTextColor.name())  // %5 - highlighted text
+    .arg(colors.baseColor.name())             // %6 - input backgrounds
+    .arg(colors.buttonColor.name())           // %7 - button background
+    .arg(colors.buttonTextColor.name());      // %8 - button text
+    
+    qApp->setStyleSheet(customStyle);
 }

@@ -3,6 +3,7 @@
 #include "CodeEditor.h"
 #include "Terminal.h"
 #include "ThemeManager.h"
+#include "ThemeCustomizationDialog.h"
 #include <QMessageBox>
 #include <QFileInfo>
 #include <QTextStream>
@@ -501,7 +502,16 @@ void MainWindow::toggleTerminal()
 
 void MainWindow::changeTheme()
 {
-    ThemeManager::cycleTheme();
+    ThemeCustomizationDialog dialog(this);
+    if (dialog.exec() == QDialog::Accepted) {
+        // Theme has been applied by the dialog
+        // Optionally, we could emit a signal or do additional updates here
+        statusBar()->showMessage("Custom theme applied", 2000);
+    } else {
+        // User cancelled, restore original theme if needed
+        // The dialog should handle this internally
+        statusBar()->showMessage("Theme change cancelled", 2000);
+    }
 }
 
 void MainWindow::openFileInEditor(const QString &filePath)

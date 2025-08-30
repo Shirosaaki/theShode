@@ -45,6 +45,10 @@ void CodeEditor::setupEditor()
     connect(this, &CodeEditor::updateRequest, this, &CodeEditor::updateLineNumberArea);
     connect(this, &CodeEditor::cursorPositionChanged, this, &CodeEditor::highlightCurrentLine);
     
+    // Connect scroll bar signals to update background position
+    connect(verticalScrollBar(), &QScrollBar::valueChanged, this, &CodeEditor::updateBackgroundGeometry);
+    connect(horizontalScrollBar(), &QScrollBar::valueChanged, this, &CodeEditor::updateBackgroundGeometry);
+    
     updateLineNumberAreaWidth(0);
     highlightCurrentLine();
     
@@ -137,16 +141,37 @@ void CodeEditor::setBackgroundMedia(const QString &mediaPath)
     QString suffix = fileInfo.suffix().toLower();
     
     if (suffix == "jpg" || suffix == "jpeg" || suffix == "png" || suffix == "bmp" || suffix == "tiff") {
-        // Handle static images - use paintEvent for drawing
+        // Handle static images - use QLabel approach for consistency
         m_backgroundImage = QPixmap(mediaPath);
         if (!m_backgroundImage.isNull()) {
             m_hasBackgroundMedia = true;
             m_backgroundMediaPath = mediaPath;
-            // For static images, we draw them in paintEvent, so keep label hidden
-            m_backgroundLabel->hide();
-            // Force immediate refresh of the background
-            viewport()->update();
-            update();
+            
+            // Get viewport dimensions
+            QRect viewportRect = viewport()->rect();
+            
+            // Scale image to fit viewport while keeping aspect ratio
+            QPixmap scaledImage = m_backgroundImage.scaled(
+                viewportRect.size(),
+                Qt::KeepAspectRatio,
+                Qt::SmoothTransformation
+            );
+            
+            // Configure the label for static images
+            m_backgroundLabel->setPixmap(scaledImage);
+            m_backgroundLabel->setScaledContents(false); // Don't stretch, use actual scaled size
+            m_backgroundLabel->setAlignment(Qt::AlignCenter); // Center the image
+            
+            // Position the label to cover the viewport area (0,0 relative to viewport)
+            m_backgroundLabel->setParent(viewport());
+            m_backgroundLabel->setGeometry(0, 0, viewportRect.width(), viewportRect.height());
+            m_backgroundLabel->show();
+            m_backgroundLabel->lower();
+            
+            // Apply transparency effect
+            QGraphicsOpacityEffect *effect = new QGraphicsOpacityEffect(m_backgroundLabel);
+            effect->setOpacity(0.3);
+            m_backgroundLabel->setGraphicsEffect(effect);
         }
     } else if (suffix == "gif" || suffix == "webp") {
         // Handle animated images/videos - use QLabel with QMovie
@@ -156,19 +181,28 @@ void CodeEditor::setBackgroundMedia(const QString &mediaPath)
             m_hasBackgroundMedia = true;
             m_backgroundMediaPath = mediaPath;
             
+            // Get viewport dimensions for initial scaling
+            QRect viewportRect = viewport()->rect();
+            QSize originalSize = m_backgroundMovie->currentPixmap().size();
+            if (!originalSize.isEmpty()) {
+                QSize scaledSize = originalSize.scaled(viewportRect.size(), Qt::KeepAspectRatio);
+                m_backgroundMovie->setScaledSize(scaledSize);
+            }
+            
             // Configure the label for video display
             m_backgroundLabel->setMovie(m_backgroundMovie);
+            m_backgroundLabel->setScaledContents(false); // Don't stretch
+            m_backgroundLabel->setAlignment(Qt::AlignCenter); // Center the video
             
-            // Position the label to cover the text area (excluding line numbers)
-            QRect textArea = viewport()->rect();
-            m_backgroundLabel->setParent(viewport()); // Set viewport as parent
-            m_backgroundLabel->setGeometry(textArea);
+            // Position the label to cover the viewport area (0,0 relative to viewport)
+            m_backgroundLabel->setParent(viewport());
+            m_backgroundLabel->setGeometry(0, 0, viewportRect.width(), viewportRect.height());
             m_backgroundLabel->show();
-            m_backgroundLabel->lower(); // Put it behind everything
+            m_backgroundLabel->lower();
             
             // Apply transparency effect for the video
             QGraphicsOpacityEffect *effect = new QGraphicsOpacityEffect(m_backgroundLabel);
-            effect->setOpacity(0.3); // 30% opacity so text remains readable
+            effect->setOpacity(0.3);
             m_backgroundLabel->setGraphicsEffect(effect);
             
             // Connect signals for looping
@@ -224,24 +258,39 @@ void CodeEditor::clearBackgroundMedia()
 
 void CodeEditor::updateBackgroundGeometry()
 {
-    if (m_backgroundLabel && m_hasBackgroundMedia && m_backgroundMovie) {
-        // For videos/GIFs, position the label to cover the viewport area
+    if (m_backgroundLabel && m_hasBackgroundMedia) {
+        // Get the viewport rect - this is the visible area of the editor
         QRect viewportRect = viewport()->rect();
-        m_backgroundLabel->setGeometry(viewportRect);
         
-        // Scale the movie to fit the viewport area
+        // Position the label to cover the entire viewport area
+        // The label should stay fixed relative to the viewport, not the content
+        m_backgroundLabel->setGeometry(0, 0, viewportRect.width(), viewportRect.height());
+        
         if (m_backgroundMovie && m_backgroundMovie->isValid()) {
-            m_backgroundMovie->setScaledSize(viewportRect.size());
+            // For videos/GIFs - scale to match viewport height while keeping aspect ratio
+            QSize originalSize = m_backgroundMovie->currentPixmap().size();
+            if (!originalSize.isEmpty()) {
+                // Calculate scaled size maintaining aspect ratio
+                QSize scaledSize = originalSize.scaled(viewportRect.size(), Qt::KeepAspectRatio);
+                m_backgroundMovie->setScaledSize(scaledSize);
+            }
+        } else if (!m_backgroundImage.isNull()) {
+            // For static images - scale to match viewport size while keeping aspect ratio
+            QPixmap scaledImage = m_backgroundImage.scaled(
+                viewportRect.size(),
+                Qt::KeepAspectRatio,
+                Qt::SmoothTransformation
+            );
+            m_backgroundLabel->setPixmap(scaledImage);
         }
         
-        // Ensure proper stacking order
+        // Ensure the background stays behind the text
         m_backgroundLabel->lower();
-    }
-    
-    // For static images, trigger a repaint when geometry changes
-    if (m_hasBackgroundMedia && !m_backgroundImage.isNull() && !m_backgroundMovie) {
-        viewport()->update();
-        update();
+        
+        // Make sure it's visible if we have background media
+        if (!m_backgroundLabel->isVisible()) {
+            m_backgroundLabel->show();
+        }
     }
 }
 
@@ -253,54 +302,12 @@ void CodeEditor::resizeEvent(QResizeEvent *event)
     m_lineNumberArea->setGeometry(QRect(cr.left(), cr.top(), lineNumberAreaWidth(), cr.height()));
     
     updateBackgroundGeometry();
-    
-    // Force refresh of background when resized
-    if (m_hasBackgroundMedia) {
-        viewport()->update();
-        update();
-    }
 }
 
 void CodeEditor::paintEvent(QPaintEvent *event)
 {
-    // Draw background media if available (only for static images)
-    if (m_hasBackgroundMedia && !m_backgroundImage.isNull() && !m_backgroundMovie) {
-        QPainter painter(viewport());
-        
-        // Calculate the text area (excluding line numbers)
-        QRect textArea = viewport()->rect();
-        
-        // Scale image to match the full height of the editor panel
-        // while maintaining aspect ratio
-        QPixmap scaledImage = m_backgroundImage.scaled(
-            textArea.size(), 
-            Qt::KeepAspectRatio, 
-            Qt::SmoothTransformation
-        );
-        
-        // If the scaled image is narrower than the text area, scale it to fill the height
-        if (scaledImage.height() < textArea.height()) {
-            scaledImage = m_backgroundImage.scaled(
-                QSize(textArea.width(), textArea.height()),
-                Qt::KeepAspectRatioByExpanding,
-                Qt::SmoothTransformation
-            );
-        }
-        
-        // Center the image in the text area
-        int x = (textArea.width() - scaledImage.width()) / 2;
-        int y = (textArea.height() - scaledImage.height()) / 2;
-        
-        // Draw with transparency so text remains readable
-        painter.setOpacity(0.3);
-        painter.drawPixmap(x, y, scaledImage);
-        painter.setOpacity(1.0);
-    }
-    
-    // For videos/GIFs, the QMovie in the QLabel handles the drawing automatically
-    // with the transparency and positioning we set in updateBackgroundGeometry()
-    
     // Draw the text editor content
+    // Background media is now handled entirely by the QLabel which stays fixed to viewport
     QPlainTextEdit::paintEvent(event);
 }
 

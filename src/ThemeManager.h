@@ -17,7 +17,22 @@ public:
         LightTheme,
         BlueTheme,
         GreenTheme,
-        PurpleTheme
+        PurpleTheme,
+        CustomTheme
+    };
+
+    struct CustomColors {
+        QColor windowColor;
+        QColor windowTextColor;
+        QColor baseColor;
+        QColor alternateBaseColor;
+        QColor textColor;
+        QColor brightTextColor;
+        QColor buttonColor;
+        QColor buttonTextColor;
+        QColor highlightColor;
+        QColor highlightedTextColor;
+        QColor disabledTextColor;
     };
 
     static ThemeManager* instance();
@@ -26,6 +41,7 @@ public:
     static void applyBlueTheme();
     static void applyGreenTheme();
     static void applyPurpleTheme();
+    static void applyCustomTheme(const CustomColors &colors);
     static void cycleTheme();
     static void applyTheme(Theme theme);
     
@@ -43,8 +59,10 @@ private:
     void setBluePalette();
     void setGreenPalette();
     void setPurplePalette();
+    void setCustomPalette(const CustomColors &colors);
     
     Theme m_currentTheme;
+    CustomColors m_customColors;
 };
 
 #endif // THEMEMANAGER_H
