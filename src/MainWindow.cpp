@@ -4,12 +4,15 @@
 #include "Terminal.h"
 #include "ThemeManager.h"
 #include "ThemeCustomizationDialog.h"
+#include "DiscordRPC.h"
+#include "FindDialog.h"
 #include <QMessageBox>
 #include <QFileInfo>
 #include <QTextStream>
 #include <QDialog>
 #include <QTextEdit>
 #include <QLabel>
+#include <QSettings>
 
 MainWindow::MainWindow(QWidget *parent)
     : QMainWindow(parent)
@@ -25,6 +28,8 @@ MainWindow::MainWindow(QWidget *parent)
     , m_minimizeButton(nullptr)
     , m_maximizeButton(nullptr)
     , m_closeButton(nullptr)
+    , m_discordRPC(nullptr)
+    , m_findDialog(nullptr)
     , m_dragging(false)
 {
     setWindowTitle("TheShode - Modern Code Editor");
@@ -217,6 +222,19 @@ void MainWindow::createMenuBar()
     m_exitAction->setShortcut(QKeySequence::Quit);
     m_exitAction->setStatusTip("Exit the application");
     fileMenu->addAction(m_exitAction);
+    
+    // Edit Menu
+    QMenu *editMenu = m_menuBar->addMenu("&Edit");
+    
+    m_findAction = new QAction("&Find", this);
+    m_findAction->setShortcut(QKeySequence::Find);
+    m_findAction->setStatusTip("Find text in the current file");
+    editMenu->addAction(m_findAction);
+    
+    m_findReplaceAction = new QAction("Find and &Replace", this);
+    m_findReplaceAction->setShortcut(QKeySequence::Replace);
+    m_findReplaceAction->setStatusTip("Find and replace text in the current file");
+    editMenu->addAction(m_findReplaceAction);
     
     // View Menu
     QMenu *viewMenu = m_menuBar->addMenu("&View");
@@ -415,6 +433,8 @@ void MainWindow::connectSignals()
     connect(m_changeThemeAction, &QAction::triggered, this, &MainWindow::changeTheme);
     connect(m_selectBackgroundAction, &QAction::triggered, this, &MainWindow::selectBackground);
     connect(m_clearBackgroundAction, &QAction::triggered, this, &MainWindow::clearBackground);
+    connect(m_findAction, &QAction::triggered, this, &MainWindow::showFindDialog);
+    connect(m_findReplaceAction, &QAction::triggered, this, &MainWindow::showFindAndReplaceDialog);
     
     // File explorer signals
     connect(m_fileExplorer, &FileExplorer::fileDoubleClicked, this, &MainWindow::openFileInEditor);
@@ -427,7 +447,40 @@ void MainWindow::connectSignals()
         QWidget *widget = m_editorTabs->widget(index);
         m_editorTabs->removeTab(index);
         delete widget;
+        
+        // Update Discord activity when closing a tab
+        if (m_discordRPC) {
+            if (m_editorTabs->count() == 0) {
+                m_discordRPC->setIdleActivity();
+            } else {
+                // Get the current active tab
+                CodeEditor *editor = qobject_cast<CodeEditor*>(m_editorTabs->currentWidget());
+                if (editor && !editor->filePath().isEmpty()) {
+                    m_discordRPC->onFileOpened(editor->filePath());
+                }
+            }
+        }
     });
+    
+    // Update Discord when switching tabs
+    connect(m_editorTabs, &QTabWidget::currentChanged, [this](int index) {
+        if (m_discordRPC) {
+            if (index >= 0) {
+                CodeEditor *editor = qobject_cast<CodeEditor*>(m_editorTabs->widget(index));
+                if (editor && !editor->filePath().isEmpty()) {
+                    m_discordRPC->onFileOpened(editor->filePath());
+                } else {
+                    m_discordRPC->setIdleActivity();
+                }
+            } else {
+                m_discordRPC->setIdleActivity();
+            }
+        }
+    });
+    
+    // Initialize Discord Rich Presence
+    m_discordRPC = new DiscordRPC(this);
+    m_discordRPC->initialize();
 }
 
 void MainWindow::openFile()
@@ -545,6 +598,11 @@ void MainWindow::openFileInEditor(const QString &filePath)
         // If no specific background was found, apply the last used background
         if (editor->backgroundMediaPath().isEmpty()) {
             applyLastBackgroundToNewFile(editor);
+        }
+        
+        // Update Discord Rich Presence
+        if (m_discordRPC) {
+            m_discordRPC->onFileOpened(filePath);
         }
     } else {
         delete editor;
@@ -847,4 +905,47 @@ void MainWindow::setInitialDirectory(const QString &path)
         QSettings settings;
         settings.setValue("lastFolder", m_currentFolder);
     }
+}
+
+void MainWindow::showFindDialog()
+{
+    CodeEditor *currentEditor = qobject_cast<CodeEditor*>(m_editorTabs->currentWidget());
+    if (!currentEditor) {
+        return; // No editor open
+    }
+    
+    if (!m_findDialog) {
+        m_findDialog = new FindDialog(currentEditor, this);
+    } else {
+        // Update the dialog to use the current editor
+        m_findDialog->deleteLater();
+        m_findDialog = new FindDialog(currentEditor, this);
+    }
+    
+    m_findDialog->show();
+    m_findDialog->raise();
+    m_findDialog->activateWindow();
+}
+
+void MainWindow::showFindAndReplaceDialog()
+{
+    CodeEditor *currentEditor = qobject_cast<CodeEditor*>(m_editorTabs->currentWidget());
+    if (!currentEditor) {
+        return; // No editor open
+    }
+    
+    if (!m_findDialog) {
+        m_findDialog = new FindDialog(currentEditor, this);
+    } else {
+        // Update the dialog to use the current editor
+        m_findDialog->deleteLater();
+        m_findDialog = new FindDialog(currentEditor, this);
+    }
+    
+    // Enable replace mode
+    m_findDialog->setReplaceMode(true);
+    
+    m_findDialog->show();
+    m_findDialog->raise();
+    m_findDialog->activateWindow();
 }

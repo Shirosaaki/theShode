@@ -1,0 +1,21 @@
+{
+  "name": "theshode-discord-bridge",
+  "version": "1.0.0",
+  "description": "Discord Rich Presence bridge for TheShode WSL",
+  "main": "discord-bridge.js",
+  "scripts": {
+    "start": "node discord-bridge.js",
+    "install-deps": "npm install discord-rpc"
+  },
+  "dependencies": {
+    "discord-rpc": "^4.0.1"
+  },
+  "keywords": [
+    "discord",
+    "rich-presence",
+    "wsl",
+    "theshode"
+  ],
+  "author": "TheShode Team",
+  "license": "MIT"
+}

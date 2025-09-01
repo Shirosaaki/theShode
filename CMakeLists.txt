@@ -5,7 +5,7 @@ set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 # Find Qt6
-find_package(Qt6 REQUIRED COMPONENTS Core Widgets Gui)
+find_package(Qt6 REQUIRED COMPONENTS Core Widgets Gui Network)
 
 # Enable automatic Qt MOC, UIC, and RCC
 set(CMAKE_AUTOMOC ON)
@@ -22,6 +22,8 @@ set(SOURCES
     src/ThemeManager.cpp
     src/SyntaxHighlighter.cpp
     src/ThemeCustomizationDialog.cpp
+    src/DiscordRPC.cpp
+    src/FindDialog.cpp
 )
 
 set(HEADERS
@@ -32,6 +34,8 @@ set(HEADERS
     src/ThemeManager.h
     src/SyntaxHighlighter.h
     src/ThemeCustomizationDialog.h
+    src/DiscordRPC.h
+    src/FindDialog.h
 )
 
 # Resource files
@@ -43,7 +47,7 @@ set(RESOURCES
 add_executable(TheShode WIN32 ${SOURCES} ${HEADERS} ${RESOURCES})
 
 # Link Qt libraries
-target_link_libraries(TheShode Qt6::Core Qt6::Widgets Qt6::Gui)
+target_link_libraries(TheShode Qt6::Core Qt6::Widgets Qt6::Gui Qt6::Network)
 
 # Link system libraries for PTY support on Linux
 if(UNIX AND NOT APPLE)

@@ -23,6 +23,8 @@ class FileExplorer;
 class CodeEditor;
 class Terminal;
 class ThemeManager;
+class DiscordRPC;
+class FindDialog;
 
 class MainWindow : public QMainWindow
 {
@@ -51,6 +53,8 @@ private slots:
     void selectBackground();
     void clearBackground();
     void performFileSearch(const QString &searchTerm);
+    void showFindDialog();
+    void showFindAndReplaceDialog();
 
 private:
     void createMenuBar();
@@ -104,9 +108,17 @@ protected:
     QAction *m_changeThemeAction;
     QAction *m_selectBackgroundAction;
     QAction *m_clearBackgroundAction;
+    QAction *m_findAction;
+    QAction *m_findReplaceAction;
     
     QString m_currentFolder;
     QString m_lastBackgroundPath;
+    
+    // Find dialog
+    FindDialog *m_findDialog;
+    
+    // Discord Rich Presence
+    DiscordRPC *m_discordRPC;
     
     // Window dragging
     QPoint m_dragPosition;
