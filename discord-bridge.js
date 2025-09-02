@@ -8,7 +8,7 @@ const path = require('path');
 const os = require('os');
 
 const APP_ID = '1411997710227214338'; // Replace with your Discord App ID
-const WSL_DISTRO = process.env.WSL_DISTRO || 'Ubuntu';
+const WSL_DISTRO = process.env.WSL_DISTRO || 'Debian';
 const STATUS_FILE = `\\\\wsl$\\${WSL_DISTRO}\\tmp\\theshode_discord_status.json`;
 
 console.log('🚀 TheShode Discord Bridge Starting...');
