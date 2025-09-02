@@ -20,6 +20,7 @@ const rpc = new DiscordRPC.Client({ transport: 'ipc' });
 
 let lastContent = '';
 let isReady = false;
+let appStartTime = new Date(); // Store the app start time
 
 rpc.on('ready', () => {
     console.log('✅ Connected to Discord!');
@@ -45,7 +46,7 @@ function updatePresence(status) {
     const activity = {
         details: status.details || 'Using TheShode',
         state: status.state || 'Code Editor',
-        startTimestamp: status.timestamp ? new Date(status.timestamp) : new Date(),
+        startTimestamp: appStartTime, // Always use the app start time
         largeImageKey: 'theshode_logo',
         largeImageText: 'TheShode Code Editor',
         instance: false,

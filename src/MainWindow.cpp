@@ -13,6 +13,12 @@
 #include <QTextEdit>
 #include <QLabel>
 #include <QSettings>
+#include <QScrollArea>
+#include <QPixmap>
+#include <QMovie>
+#include <QVBoxLayout>
+#include <QHBoxLayout>
+#include <QPushButton>
 
 MainWindow::MainWindow(QWidget *parent)
     : QMainWindow(parent)
@@ -569,6 +575,12 @@ void MainWindow::changeTheme()
 
 void MainWindow::openFileInEditor(const QString &filePath)
 {
+    // Check if it's an image file first
+    if (isImageFile(filePath)) {
+        openImageInViewer(filePath);
+        return;
+    }
+    
     // Check if file is already open
     for (int i = 0; i < m_editorTabs->count(); ++i) {
         CodeEditor *editor = qobject_cast<CodeEditor*>(m_editorTabs->widget(i));
@@ -948,4 +960,135 @@ void MainWindow::showFindAndReplaceDialog()
     m_findDialog->show();
     m_findDialog->raise();
     m_findDialog->activateWindow();
+}
+
+bool MainWindow::isImageFile(const QString &filePath)
+{
+    QFileInfo fileInfo(filePath);
+    QString suffix = fileInfo.suffix().toLower();
+    
+    // Check for supported image formats (same as in CodeEditor)
+    return (suffix == "jpg" || suffix == "jpeg" || suffix == "png" || 
+            suffix == "bmp" || suffix == "tiff" || suffix == "gif" || suffix == "webp");
+}
+
+void MainWindow::openImageInViewer(const QString &filePath)
+{
+    QFileInfo fileInfo(filePath);
+    QString suffix = fileInfo.suffix().toLower();
+    
+    // Check if image viewer tab is already open for this file
+    for (int i = 0; i < m_editorTabs->count(); ++i) {
+        QWidget *widget = m_editorTabs->widget(i);
+        if (widget->property("imageFilePath").toString() == filePath) {
+            m_editorTabs->setCurrentIndex(i);
+            return;
+        }
+    }
+    
+    // Create a scroll area for the image
+    QScrollArea *scrollArea = new QScrollArea();
+    scrollArea->setAlignment(Qt::AlignCenter);
+    scrollArea->setProperty("imageFilePath", filePath); // Store file path for comparison
+    
+    // Create the main widget to hold everything
+    QWidget *imageWidget = new QWidget();
+    QVBoxLayout *layout = new QVBoxLayout(imageWidget);
+    
+    // Create image label
+    QLabel *imageLabel = new QLabel();
+    imageLabel->setAlignment(Qt::AlignCenter);
+    imageLabel->setStyleSheet("background-color: #2d2d2d; border: 1px solid #555;");
+    
+    // Handle animated images (GIF, WebP) vs static images
+    if (suffix == "gif" || suffix == "webp") {
+        QMovie *movie = new QMovie(filePath);
+        if (movie->isValid()) {
+            imageLabel->setMovie(movie);
+            movie->start();
+        } else {
+            imageLabel->setText("Cannot load animated image");
+            delete movie;
+        }
+    } else {
+        QPixmap pixmap(filePath);
+        if (!pixmap.isNull()) {
+            // Scale image to fit nicely, but not larger than original size
+            int maxWidth = 800;
+            int maxHeight = 600;
+            if (pixmap.width() > maxWidth || pixmap.height() > maxHeight) {
+                pixmap = pixmap.scaled(maxWidth, maxHeight, Qt::KeepAspectRatio, Qt::SmoothTransformation);
+            }
+            imageLabel->setPixmap(pixmap);
+        } else {
+            imageLabel->setText("Cannot load image");
+        }
+    }
+    
+    // Add image info
+    QLabel *infoLabel = new QLabel();
+    infoLabel->setAlignment(Qt::AlignCenter);
+    infoLabel->setStyleSheet("color: #888; font-size: 12px; padding: 10px;");
+    
+    QString info = QString("File: %1<br>Size: %2 x %3 pixels<br>Format: %4")
+                    .arg(fileInfo.fileName())
+                    .arg(QPixmap(filePath).width())
+                    .arg(QPixmap(filePath).height())
+                    .arg(suffix.toUpper());
+    infoLabel->setText(info);
+    
+    // Add a button to set as background
+    QPushButton *setBackgroundBtn = new QPushButton("Set as Background");
+    setBackgroundBtn->setStyleSheet(
+        "QPushButton {"
+        "    background-color: #0e639c;"
+        "    color: white;"
+        "    border: none;"
+        "    border-radius: 4px;"
+        "    padding: 8px 16px;"
+        "    font-weight: bold;"
+        "}"
+        "QPushButton:hover {"
+        "    background-color: #1177bb;"
+        "}"
+        "QPushButton:pressed {"
+        "    background-color: #0d5a8a;"
+        "}"
+    );
+    
+    // Connect button to set background function
+    connect(setBackgroundBtn, &QPushButton::clicked, [this, filePath]() {
+        // Get current editor and set background
+        CodeEditor *currentEditor = qobject_cast<CodeEditor*>(m_editorTabs->currentWidget());
+        if (currentEditor) {
+            currentEditor->setBackgroundMedia(filePath);
+            m_lastBackgroundPath = filePath;
+            
+            // Save background for the current file
+            QSettings settings;
+            settings.setValue(QString("backgrounds/%1").arg(currentEditor->filePath()), filePath);
+            
+            m_statusBar->showMessage(QString("Set background: %1").arg(QFileInfo(filePath).fileName()));
+        }
+    });
+    
+    // Layout the components
+    layout->addWidget(imageLabel);
+    layout->addWidget(infoLabel);
+    layout->addWidget(setBackgroundBtn);
+    layout->setAlignment(setBackgroundBtn, Qt::AlignCenter);
+    
+    scrollArea->setWidget(imageWidget);
+    scrollArea->setWidgetResizable(true);
+    
+    // Add to tabs
+    int index = m_editorTabs->addTab(scrollArea, fileInfo.fileName() + " 📷");
+    m_editorTabs->setCurrentIndex(index);
+    
+    m_statusBar->showMessage(QString("Viewing image: %1").arg(filePath));
+    
+    // Update Discord Rich Presence
+    if (m_discordRPC) {
+        m_discordRPC->onFileOpened(filePath);
+    }
 }

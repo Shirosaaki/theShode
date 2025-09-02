@@ -18,6 +18,9 @@
 #include <QLabel>
 #include <QPushButton>
 #include <QMouseEvent>
+#include <QScrollArea>
+#include <QPixmap>
+#include <QMovie>
 
 class FileExplorer;
 class CodeEditor;
@@ -73,6 +76,8 @@ protected:
     void saveOpenFiles();
     void restoreOpenFiles();
     void applyLastBackgroundToNewFile(CodeEditor *editor);
+    bool isImageFile(const QString &filePath);
+    void openImageInViewer(const QString &filePath);
 
     // UI Components
     QWidget *m_centralWidget;
